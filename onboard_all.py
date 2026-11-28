@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Re-onboard LIFX bulbs that have fallen back to setup mode ("LIFX ..." soft APs).
 
-Runs in WSL, drives a spare Windows Wi-Fi adapter via netsh.exe, and for each LIFX
-setup network: join it -> identify bulb -> send SetAccessPoint over TLS -> leave.
+Runs in WSL (drives a Windows Wi-Fi adapter via netsh.exe) or on a plain Linux box with
+NetworkManager (nmcli; auto-detected when netsh.exe isn't there). For each LIFX setup
+network: join it -> identify bulb -> send SetAccessPoint over TLS -> leave.
+On Linux the Wi-Fi drops off your home network while it works, so run it locally, not over SSH-via-Wi-Fi.
 Onboarding packet format from tserong/lifx-hacks onboard.py (vendor/lifx-hacks/).
 
 Wi-Fi creds are read from a file (line 1 SSID, line 2 password) and never printed.
@@ -19,7 +21,8 @@ BULB_IP = "172.16.0.1"
 SECURITY = {"open": 1, "wpa_tkip": 3, "wpa_aes": 4, "wpa2_aes": 5, "wpa2_tkip": 6, "wpa2_mixed": 7}
 
 ap = argparse.ArgumentParser()
-ap.add_argument("--iface", default="Wi-Fi", help="Windows Wi-Fi adapter to use (NOT \"Wi-Fi 2\" — Steam Frame dongle)")
+ap.add_argument("--iface", default=None,
+                help='Wi-Fi adapter. Windows default "Wi-Fi" (NOT "Wi-Fi 2" — Steam Frame dongle); Linux default: first nmcli wifi device')
 ap.add_argument("--creds", default=os.path.expanduser("~/homeassistant/wifi.txt"))
 ap.add_argument("--security", default="wpa2_aes", choices=SECURITY)
 ap.add_argument("--list", action="store_true")
@@ -27,6 +30,23 @@ ap.add_argument("--dry-run", action="store_true")
 ap.add_argument("--only", action="append", default=[])
 ap.add_argument("--rounds", type=int, default=3, help="rescan rounds to catch stragglers")
 args = ap.parse_args()
+WINDOWS = os.path.exists(NETSH)
+if args.iface is None:
+    if WINDOWS:
+        args.iface = "Wi-Fi"
+    else:
+        devs = subprocess.run(["nmcli", "-t", "-f", "DEVICE,TYPE", "device"], capture_output=True, text=True).stdout
+        args.iface = next((l.split(":")[0] for l in devs.splitlines() if l.endswith(":wifi")), None)
+        if not args.iface:
+            sys.exit("no Wi-Fi device found via nmcli")
+NM_CONN = "lifx-onboard"
+
+
+def nmcli(*a, check=False):
+    r = subprocess.run(["nmcli", *a], capture_output=True, text=True)
+    if check and r.returncode:
+        raise RuntimeError(f"nmcli {' '.join(a)} failed: {(r.stderr or r.stdout).strip()}")
+    return r.stdout
 
 
 def netsh(*a, check=False):
@@ -41,6 +61,15 @@ def netsh(*a, check=False):
 
 
 def scan():
+    if not WINDOWS:
+        out = nmcli("-t", "-f", "SSID,SIGNAL", "device", "wifi", "list", "--rescan", "yes", "ifname", args.iface)
+        nets = {}
+        for line in out.splitlines():
+            ssid, _, sig = line.replace("\\:", "\0").rpartition(":")
+            ssid = ssid.replace("\0", ":")
+            if ssid.upper().startswith("LIFX") and sig.isdigit():
+                nets[ssid] = max(nets.get(ssid, 0), int(sig))
+        return nets
     # nudge a fresh scan by toggling a disconnect; results arrive in a few seconds
     netsh("wlan", "disconnect", f"interface={args.iface}")
     time.sleep(4)
@@ -62,6 +91,14 @@ def win_temp_dir():
 
 
 def connect(ssid):
+    if not WINDOWS:
+        nmcli("connection", "delete", NM_CONN)
+        nmcli("device", "wifi", "connect", ssid, "ifname", args.iface, "name", NM_CONN, check=True)
+        for _ in range(20):
+            if probe_udp() is not None:
+                return True
+            time.sleep(1)
+        return False
     hexname = ssid.encode().hex().upper()
     xml = f"""<?xml version="1.0"?>
 <WLANProfile xmlns="http://www.microsoft.com/networking/WLAN/profile/v1">
@@ -89,6 +126,9 @@ def connect(ssid):
 
 
 def forget(ssid):
+    if not WINDOWS:
+        nmcli("connection", "delete", NM_CONN)   # NetworkManager then rejoins your normal Wi-Fi
+        return
     netsh("wlan", "disconnect", f"interface={args.iface}")
     netsh("wlan", "delete", "profile", f"name={ssid}", f"interface={args.iface}")
 
@@ -139,8 +179,9 @@ def log_onboard(ssid, mac):
 
 
 def main():
-    if not os.path.exists(NETSH):
-        sys.exit("netsh.exe not found — run this from WSL")
+    if not WINDOWS and subprocess.run(["which", "nmcli"], capture_output=True).returncode:
+        sys.exit("need netsh.exe (WSL) or nmcli (NetworkManager)")
+    print(f"using {'netsh' if WINDOWS else 'nmcli'} on {args.iface}")
     lines = open(args.creds).read().splitlines()
     home_ssid, home_pw = lines[0].strip(), lines[1].rstrip("\n")
 
