@@ -89,7 +89,7 @@ const config = {
     minChange: 1,       // skip updates whose RGB(W) delta is below this
     blackoutMs: 4000,   // group all-black this long -> power bulbs OFF and release them
     discoverEveryMs: 30000,     // re-find bulbs by MAC (handles DHCP changes / rejoin)
-    broadcast: ['255.255.255.255', '192.168.2.255'],
+    broadcast: ['255.255.255.255', '192.168.2.255', '192.168.20.255'],
     controlPixel: __CTRL__,     // mode select: black = solid, blue-dominant = starfield, other = flame
     sendBudget: 250,            // HARD CAP: colour msgs/sec across ALL bulbs, every mode (2.4 GHz
                                 // airtime! ~300+/s wedged the EAP787 on 2026-11-23)
