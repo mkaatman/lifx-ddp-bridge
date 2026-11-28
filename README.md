@@ -14,7 +14,7 @@ WLED (ESP32) ──DDP/UDP 4048──▶ Node-RED "DDP → LIFX LAN" ──LIFX 
  Home Assistant (WLED integration: segment lights + preset select)
 ```
 
-## Pixel map (WLED bus "DDP RGB → 192.168.2.143", 25 px at WLED index 200–224)
+## Pixel map (WLED bus "DDP RGB → Node-RED 192.168.20.2", 25 px at WLED index 200–224)
 
 | DDP px | WLED px | What |
 |---|---|---|
