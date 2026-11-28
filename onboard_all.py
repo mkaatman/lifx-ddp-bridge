@@ -94,8 +94,8 @@ def connect(ssid):
     if not WINDOWS:
         nmcli("connection", "delete", NM_CONN)
         nmcli("device", "wifi", "connect", ssid, "ifname", args.iface, "name", NM_CONN, check=True)
-        for _ in range(20):
-            if probe_udp() is not None:
+        for i in range(20):
+            if probe_udp() is not None or (i >= 3 and tcp_alive()):
                 return True
             time.sleep(1)
         return False
@@ -120,7 +120,7 @@ def connect(ssid):
         st = netsh("wlan", "show", "interfaces")
         block = st.split(f"Name                   : {args.iface}")[-1].split("\n\n")[0]
         if re.search(r"State\s+: connected", block) and ssid in block:
-            if probe_udp() is not None:
+            if probe_udp() is not None or tcp_alive():
                 return True
     return False
 
@@ -150,13 +150,37 @@ def probe_udp():
 
 
 def tls_socket():
-    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
-    ctx.check_hostname = False
-    ctx.verify_mode = ssl.CERT_NONE
-    ctx.minimum_version = ssl.TLSVersion.TLSv1      # bulbs speak old TLS
-    ctx.set_ciphers("DEFAULT:@SECLEVEL=0")
-    sock = ctx.wrap_socket(socket.create_connection((BULB_IP, 56700), timeout=8))
-    return sock
+    def ctx(legacy):
+        c = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+        c.check_hostname = False
+        c.verify_mode = ssl.CERT_NONE
+        c.minimum_version = ssl.TLSVersion.TLSv1      # bulbs speak old TLS
+        if legacy:
+            # first-gen "LIFX Bulb xxxxxx": TLS 1.0 + AES256-SHA only, no secure renegotiation
+            c.maximum_version = ssl.TLSVersion.TLSv1
+            c.set_ciphers("AES256-SHA:@SECLEVEL=0")
+            c.options |= getattr(ssl, "OP_LEGACY_SERVER_CONNECT", 0x4)
+        else:
+            c.set_ciphers("DEFAULT:@SECLEVEL=0")
+        return c
+    try:
+        return ctx(False).wrap_socket(socket.create_connection((BULB_IP, 56700), timeout=8))
+    except (ssl.SSLError, OSError):
+        return ctx(True).wrap_socket(socket.create_connection((BULB_IP, 56700), timeout=8))
+
+
+def tcp_alive():
+    """First-gen bulbs ignore UDP GetService in setup mode; an open TCP 56700 means we're joined."""
+    try:
+        socket.create_connection((BULB_IP, 56700), timeout=2).close()
+        return True
+    except OSError:
+        return False
+
+
+def mac_from_ssid(ssid):
+    m = re.search(r"([0-9a-fA-F]{6})$", ssid)
+    return ("d0:73:d5:" + ":".join(m.group(1)[i:i + 2] for i in (0, 2, 4))).lower() if m else None
 
 
 def onboard_packet(ssid, pw):
@@ -203,7 +227,7 @@ def main():
             try:
                 if not connect(ssid):
                     print("   could not join / bulb not answering"); failed[ssid] = "join"; continue
-                mac = probe_udp()
+                mac = probe_udp() or mac_from_ssid(ssid)
                 print(f"   joined; bulb target {mac}")
                 sock = tls_socket()
                 print(f"   TLS ok ({sock.version()})")

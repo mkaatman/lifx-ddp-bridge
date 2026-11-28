@@ -94,6 +94,13 @@ python3 lifx_inventory.py --write            # refresh IPs
 python3 restore_labels.py --apply            # restore names
 ```
 
+On a plain Linux laptop the same script drives NetworkManager (`nmcli`) instead — run it at the
+machine, since its Wi-Fi leaves your network while onboarding. The bulbs now live on the **IoT SSID /
+VLAN 20** (192.168.20.0/24, DHCP reservations per MAC), so pass `--creds ~/.config/iot-wifi.txt`
+(line 1 SSID, line 2 passphrase). First-gen bulbs (`LIFX Bulb xxxxxx`) ignore UDP in setup mode and
+only speak TLS 1.0 / AES256-SHA; the script falls back to that automatically. Bulbs can't be moved
+between networks over the LAN (SetAccessPoint is ignored outside setup mode) — factory reset first.
+
 The setup-AP suffix is the bulb's LIFX target (Wi-Fi MAC − 1), so bulbs are identified before
 onboarding. Onboarding packet format from
 [tserong/lifx-hacks `onboard.py`](https://github.com/tserong/lifx-hacks/blob/master/onboard.py).
