@@ -238,6 +238,7 @@ def main():
                 sock.close()
                 print(f"   sent SetAccessPoint ({args.security})")
                 done[ssid] = mac
+                failed.pop(ssid, None)          # succeeded in a later round
                 log_onboard(ssid, mac)
             except Exception as e:
                 print(f"   ERROR: {e}"); failed[ssid] = str(e)

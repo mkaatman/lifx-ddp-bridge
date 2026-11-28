@@ -52,7 +52,10 @@ found = {}
 s.settimeout(0.2)
 for _ in range(3):
     for i in range(1, 255):
-        s.sendto(pkt(2, tagged=True), (f"{SUBNET}.{i}", PORT))
+        try:
+            s.sendto(pkt(2, tagged=True), (f"{SUBNET}.{i}", PORT))
+        except OSError:
+            pass            # ARP queue full / unreachable host on a fresh subnet — skip it
         time.sleep(0.002)
     end = time.time() + 2
     while time.time() < end:
