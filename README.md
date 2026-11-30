@@ -132,3 +132,9 @@ The bridge finds bulbs by MAC every 30 s, so IP changes don't need a redeploy.
   Product 137 (fw 3.91); Tier1Bulb3 is product 68 (fw 3.90).
 - WLED 16.0.1 on an ESP32 (LEDeez-style board), 200 px WS281x strip on GPIO 4 plus the DDP bus.
 - Future: Inovelli Zigbee switch in Smart Bulb mode (relay always on), button taps → WLED presets.
+
+Chandelier speed: `input_number.chandelier_speed` (0–255, Christmas dashboard slider) is applied by
+automation `chandelier_speed`: it sets the WLED effect speed on segments 2–4 (tiers / whole /
+flame), and in starfield mode sets the control pixel to `[0, g, 255]` with
+`g = 255·(1−k)^(1/2.8)`, `k = max(s/255, 0.05)` (76 ≈ preset 16's slow twinkle, 255 = preset 13).
+Presets still load their own speeds; the slider applies on change.
