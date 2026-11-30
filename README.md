@@ -58,8 +58,14 @@ limit and shared `sendBudget`). Taking a bulb over sends `Backlog LedTable 0; Sc
 
 The Vont segment is independent: presets 1 and 10–17 were trimmed to segments 0–5 so applying
 them no longer deletes segment 6. Boot preset 18 = "Christmas everywhere" + Vont segment (off);
-19 "Vont warm", 20 "Vont rainbow" touch only the Vonts. WLED's master on/off and master brightness
-still apply to every segment.
+19 "Vont warm", 20 "Vont rainbow", 21 "Vont Christmas" (Fairytwinkle red/green/warm, like the
+strip), 22 "Vont starfield" (slow white/blue Twinklefox) touch only the Vonts. WLED's master on/off
+and master brightness still apply to every segment.
+
+HA scripts: `script.vont_white` turns the WLED segment off, waits 7 s for the bridge to release,
+then drives the bulbs' real white LEDs via Tasmota (`white:` brightness; DDP is RGB-only).
+`script.vont_off` turns off both the segment and the Tasmota lights. The Christmas dashboard has a
+"Front room (Vont)" section with these plus the segment tile, speed and palette.
 
 ## Arbitration with Home Assistant
 
