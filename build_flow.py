@@ -80,11 +80,11 @@ CTRL = len(BULBS)                                                           # px
 # Tasmota bulbs (Vont ESP32-C3 RGBW, Tasmota 12.5 with DDP): px 25.. after the control pixel.
 # Fixed IPs (not discoverable over LIFX) — keep them DHCP-reserved on the IoT VLAN.
 VONT = [
-    {"name": "vont1", "mac": "7c:df:a1:88:14:d4", "ip": "192.168.20.120"},
-    {"name": "vont2", "mac": "7c:df:a1:a4:81:54", "ip": "192.168.20.124"},
-    {"name": "vont3", "mac": "7c:df:a1:a1:d3:50", "ip": "192.168.20.123"},
-    {"name": "vont4", "mac": "7c:df:a1:a2:f0:dc", "ip": "192.168.20.121"},
-    {"name": "vont5", "mac": "7c:df:a1:a0:15:94", "ip": "192.168.20.100"},
+    {"name": "vont1", "mac": "7c:df:a1:88:14:d4", "ip": "192.168.20.41"},
+    {"name": "vont2", "mac": "7c:df:a1:a4:81:54", "ip": "192.168.20.42"},
+    {"name": "vont3", "mac": "7c:df:a1:a1:d3:50", "ip": "192.168.20.43"},
+    {"name": "vont4", "mac": "7c:df:a1:a2:f0:dc", "ip": "192.168.20.44"},
+    {"name": "vont5", "mac": "7c:df:a1:a0:15:94", "ip": "192.168.20.45"},
 ]
 TASMOTA = [dict(b, group="vont", kind="tasmota", pixel=CTRL + 1 + i) for i, b in enumerate(VONT)]
 ALL = BULBS + TASMOTA
