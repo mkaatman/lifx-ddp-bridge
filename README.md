@@ -14,7 +14,7 @@ WLED (ESP32) ──DDP/UDP 4048──▶ Node-RED "DDP → LIFX LAN" ──LIFX 
  Home Assistant (WLED integration: segment lights + preset select)
 ```
 
-## Pixel map (WLED bus "DDP RGB → Node-RED 192.168.20.2", 25 px at WLED index 200–224)
+## Pixel map (WLED bus "DDP RGB → Node-RED 192.168.20.2", 30 px at WLED index 200–229)
 
 | DDP px | WLED px | What |
 |---|---|---|
@@ -23,6 +23,7 @@ WLED (ESP32) ──DDP/UDP 4048──▶ Node-RED "DDP → LIFX LAN" ──LIFX 
 | 6–11 | 206–211 | Chandelier tier 2 (middle), positions 1–6 |
 | 12–23 | 212–223 | Chandelier tier 3 (bottom), positions 1–12 |
 | 24 | 224 | **Mode control** (WLED segment "Flame mode") |
+| 25–29 | 225–229 | Vont Tasmota bulbs vont1–5 (WLED segment "Vont", HA `light.wled_vont`) |
 
 Positions run **counter-clockwise viewed from above** on every tier (verified with
 `chandelier_test.py rainbow`).
@@ -46,6 +47,19 @@ mode, share a **hard cap of 250 messages/s** (`sendBudget`). See *Airtime* below
 | 11 | Chandelier whole | one segment across all 21 candles (effects spiral top→bottom) |
 | 12 | Chandelier flame | Candle Multi, warm orange, flame mode |
 | 13 | Chandelier starfield | dark blue sky, starfield mode |
+
+## Tasmota bulbs (Vont)
+
+Tasmota's DDP receiver (`USE_NETWORK_LIGHT_SCHEMES`, UDP 4048) is in every standard ESP32 build
+(not ESP8266). The bridge forwards each Vont pixel as a 1-pixel DDP packet (same 20/s per-bulb
+limit and shared `sendBudget`). Taking a bulb over sends `Backlog LedTable 0; Scheme 5` over HTTP
+(DDP on, Tasmota gamma off — WLED already applies gamma); releasing sends
+`Backlog Scheme 0; LedTable 1; Power off`. Fixed IPs in `build_flow.py` (`VONT`), DHCP-reserved.
+
+The Vont segment is independent: presets 1 and 10–17 were trimmed to segments 0–5 so applying
+them no longer deletes segment 6. Boot preset 18 = "Christmas everywhere" + Vont segment (off);
+19 "Vont warm", 20 "Vont rainbow" touch only the Vonts. WLED's master on/off and master brightness
+still apply to every segment.
 
 ## Arbitration with Home Assistant
 
