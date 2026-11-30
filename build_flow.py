@@ -246,15 +246,18 @@ function tasmota(s, cmnd, cb) {
     });
     req.on('timeout', () => req.destroy()); req.on('error', () => {});
 }
-const TAS_TAKE = 'Backlog LedTable 0; Scheme 5';          // Scheme 5 = DDP receiver; WLED already applies gamma
+const TAS_TAKE = 'Backlog LedTable 0; Power on; Scheme 5'; // Scheme 5 = DDP receiver (doesn't power on by itself); WLED already applies gamma
 const TAS_RELEASE = 'Backlog Scheme 0; LedTable 1; Power off';
 // power on = take over (LIFX: SetLightPower x copies; Tasmota: DDP scheme), off = power off & release
 function power(s, on, copies) {
-    if (s.kind === 'tasmota') { tasmota(s, on ? TAS_TAKE : TAS_RELEASE); return; }
+    if (s.kind === 'tasmota') { tasmota(s, on ? TAS_TAKE : TAS_RELEASE, on ? () => { s.last = null; } : null); return; }
     for (let k = 0; k < (copies || 1); k++) out(s, setPower(s, on));
 }
 function reassert(s) {                                   // cheap while streaming: only fix if needed
-    if (s.kind === 'tasmota') tasmota(s, 'Scheme', r => { if (r.Scheme !== 5) tasmota(s, TAS_TAKE); });
+    if (s.kind === 'tasmota') tasmota(s, 'Status 11', r => {
+        const st = r.StatusSTS || {};
+        if (st.Scheme !== 5 || st.POWER !== 'ON') tasmota(s, TAS_TAKE, () => { s.last = null; });   // e.g. switched off from HA/Tasmota
+    });
     else out(s, setPower(s, true));
 }
 
@@ -446,7 +449,8 @@ for (const s of state) {
         continue;
     }
     const ref = s.pending || s.last;
-    if (ref && Math.max(...c.map((v, k) => Math.abs(v - ref[k]))) < config.minChange) continue;
+    const keepalive = s.kind === 'tasmota' && now - s.lastSent > 1000;   // UDP vs HTTP race: re-send ~1/s
+    if (ref && !keepalive && Math.max(...c.map((v, k) => Math.abs(v - ref[k]))) < config.minChange) continue;
     s.pending = c;                                         // latest frame wins
     const wait = interval - (now - s.lastSent);
     if (wait <= 0) flush(s);
